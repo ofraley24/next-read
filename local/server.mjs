@@ -22,7 +22,9 @@ export function claudeCLI({ prompt }, { bin = process.env.CLAUDE_BIN || 'claude'
   return new Promise((resolveP, reject) => {
     const args = ['-p', '--output-format', 'text', '--tools', '', '--no-session-persistence', '--disable-slash-commands'];
     if (model) args.push('--model', model);
-    const child = spawn(bin, args, { cwd: mkdtempSync(join(tmpdir(), 'next-read-')), stdio: ['pipe', 'pipe', 'pipe'] });
+    // On Windows `claude` may be a .cmd shim, which only runs through the shell; quote the empty --tools value so it survives.
+    const win = process.platform === 'win32';
+    const child = spawn(bin, win ? args.map(a => a === '' ? '""' : a) : args, { cwd: mkdtempSync(join(tmpdir(), 'next-read-')), stdio: ['pipe', 'pipe', 'pipe'], shell: win, windowsHide: true });
     const started = Date.now();
     let out = '', err = '';
     const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('Claude took too long (5 min).')); }, timeoutMs);
